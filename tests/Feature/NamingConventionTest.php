@@ -48,7 +48,18 @@ function aiComplianceDeprecations(callable $callback): array
         restore_error_handler();
     }
 
-    return $messages;
+    // Only this package's. The handler sees every E_USER_DEPRECATED the request raises, so
+    // returning all of them makes each caller also assert that no dependency deprecated
+    // anything on the same code path - which none of them is about, and which no commit here
+    // controls. `symfony/http-foundation` 8.1 deprecated setting `Illuminate\Http\Response`'s
+    // `headers` property directly, which Laravel still does, so mounting a Livewire component
+    // started raising a second notice and `expect($scoped)->toBe([])` went red with no commit.
+    // Every notice this package raises comes from RegisteredNames::announce(), which prefixes
+    // the package name.
+    return array_values(array_filter(
+        $messages,
+        static fn (string $message): bool => str_contains($message, 'laranail/ai-compliance'),
+    ));
 }
 
 function aiComplianceScope(): NamingScope
